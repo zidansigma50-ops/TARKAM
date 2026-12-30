@@ -1,0 +1,47 @@
+name: Buat APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      V: "4.7.1"
+      GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/debug.keystore
+      GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+      GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Gabungkan zip
+        run: |
+          unzip -q streetsoccer-main.zip
+          unzip -oq tarkam_logo_editor.zip -d streetsoccer-main
+      - name: Pasang Godot
+        run: |
+          U=https://github.com/godotengine/godot/releases/download/$V-stable
+          wget -q $U/Godot_v$V-stable_linux.x86_64.zip
+          wget -q $U/Godot_v$V-stable_export_templates.tpz
+          unzip -q Godot_v$V-stable_linux.x86_64.zip
+          mv Godot_v$V-stable_linux.x86_64 godot
+          T=$HOME/.local/share/godot/export_templates/$V.stable
+          mkdir -p $T
+          unzip -q Godot_v$V-stable_export_templates.tpz
+          mv templates/* $T/
+          keytool -genkeypair -keystore $HOME/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 9999 -dname "CN=Debug"
+          mkdir -p $HOME/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > $HOME/.config/godot/editor_settings-4.7.tres
+      - name: Cek dan buat APK
+        run: |
+          cd streetsoccer-main
+          ../godot --headless --path . --import
+          ../godot --headless --path . -- --test parse 2>&1 | tee cek.log
+          if grep -qE "SCRIPT ERROR|Parse Error" cek.log; then exit 1; fi
+          mkdir -p build
+          ../godot --headless --path . --export-debug "Android" build/TARKAM.apk
+          test -f build/TARKAM.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TARKAM-apk
+          path: streetsoccer-main/build/TARKAM.apk
