@@ -35,6 +35,7 @@ jobs:
       - name: Cek dan buat APK
         run: |
           cd streetsoccer-main
+          sed -i 's/\(rendering_method[.a-z]*=\)"mobile"/\1"gl_compatibility"/' project.godot
           ../godot --headless --path . --import
           ../godot --headless --path . -- --test parse 2>&1 | tee cek.log
           if grep -qE "SCRIPT ERROR|Parse Error" cek.log; then exit 1; fi
